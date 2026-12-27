@@ -1,0 +1,176 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="rgbd_corridor">
+    <gui>
+      <camera name="user_camera">
+        <pose>-4.45 -1.55 1.50 0 0.45 0.89</pose>
+      </camera>
+    </gui>
+    <physics type="ode" name="fixed_step">
+      <max_step_size>0.001</max_step_size>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+    <scene>
+      <ambient>0.55 0.55 0.55 1</ambient>
+      <background>0.70 0.75 0.79 1</background>
+      <shadows>false</shadows>
+    </scene>
+    <light name="ceiling_light" type="directional">
+      <direction>-0.4 -0.3 -1</direction>
+      <diffuse>0.65 0.65 0.65 1</diffuse>
+      <specular>0.10 0.10 0.10 1</specular>
+    </light>
+
+    <model name="corridor">
+      <static>true</static>
+      <link name="layout">
+        <visual name="floor">
+          <pose>0 0 -0.06 0 0 0</pose>
+          <geometry><box><size>10.2 4.2 0.12</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/WoodFloor</name></script></material>
+        </visual>
+        <visual name="left_wall">
+          <pose>0 2.05 1.5 0 0 0</pose>
+          <geometry><box><size>10.2 0.1 3.0</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Bricks</name></script></material>
+        </visual>
+        <visual name="right_wall">
+          <pose>0 -2.05 1.5 0 0 0</pose>
+          <geometry><box><size>10.2 0.1 3.0</size></box></geometry>
+          <material><ambient>0.51 0.62 0.67 1</ambient><diffuse>0.51 0.62 0.67 1</diffuse></material>
+        </visual>
+        <visual name="far_wall">
+          <pose>5.05 0 1.5 0 0 0</pose>
+          <geometry><box><size>0.1 4.0 3.0</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Wood</name></script></material>
+        </visual>
+        <visual name="near_wall">
+          <pose>-5.05 0 1.5 0 0 0</pose>
+          <geometry><box><size>0.1 4.0 3.0</size></box></geometry>
+          <material><ambient>0.55 0.57 0.63 1</ambient><diffuse>0.55 0.57 0.63 1</diffuse></material>
+        </visual>
+        <visual name="ceiling">
+          <pose>0 0 3.05 0 0 0</pose>
+          <geometry><box><size>10.0 4.0 0.1</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/CeilingTiled</name></script></material>
+        </visual>
+        <visual name="left_crate">
+          <pose>0.1 1.25 0.45 0 0 0.29</pose>
+          <geometry><box><size>0.8 0.8 0.9</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/WoodPallet</name></script></material>
+        </visual>
+        <visual name="right_cabinet">
+          <pose>1.05 -1.5 0.83 0 0 -0.14</pose>
+          <geometry><box><size>0.75 0.65 1.66</size></box></geometry>
+          <material><ambient>0.16 0.34 0.65 1</ambient><diffuse>0.16 0.34 0.65 1</diffuse></material>
+        </visual>
+        <visual name="orange_box">
+          <pose>2.45 -0.85 0.32 0 0 0.22</pose>
+          <geometry><box><size>0.62 0.68 0.64</size></box></geometry>
+          <material><ambient>0.85 0.37 0.09 1</ambient><diffuse>0.85 0.37 0.09 1</diffuse></material>
+        </visual>
+        <visual name="right_poster">
+          <pose>2.95 -1.994 1.58 0 0 0</pose>
+          <geometry><box><size>0.98 0.01 0.73</size></box></geometry>
+          <material><script><uri>file://media/materials/scripts/gazebo.material</uri><name>Gazebo/Bricks</name></script></material>
+        </visual>
+        <visual name="far_door">
+          <pose>4.987 0.61 1.12 0 0 0</pose>
+          <geometry><box><size>0.025 1.02 2.24</size></box></geometry>
+          <material><ambient>0.22 0.40 0.33 1</ambient><diffuse>0.22 0.40 0.33 1</diffuse></material>
+        </visual>
+        <visual name="door_window">
+          <pose>4.963 0.61 1.66 0 0 0</pose>
+          <geometry><box><size>0.018 0.48 0.44</size></box></geometry>
+          <material><ambient>0.63 0.85 0.80 1</ambient><diffuse>0.63 0.85 0.80 1</diffuse></material>
+        </visual>
+        <visual name="rear_crate">
+          <pose>3.7 1.3 0.38 0 0 -0.33</pose>
+          <geometry><box><size>0.55 0.83 0.76</size></box></geometry>
+          <material><ambient>0.65 0.23 0.18 1</ambient><diffuse>0.65 0.23 0.18 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="rgbd_car">
+      <pose>-3.2 0 1.25 0 0 0</pose>
+      <allow_auto_disable>false</allow_auto_disable>
+      <link name="camera_link">
+        <gravity>false</gravity>
+        <!-- Chassis geometry is fixed to the planar camera rig. -->
+        <visual name="chassis">
+          <pose>0 0 -1.06 0 0 0</pose>
+          <geometry><box><size>0.56 0.37 0.15</size></box></geometry>
+          <material><ambient>0.10 0.49 0.71 1</ambient><diffuse>0.10 0.49 0.71 1</diffuse></material>
+        </visual>
+        <visual name="front_bumper">
+          <pose>0.28 0 -1.07 0 0 0</pose>
+          <geometry><box><size>0.04 0.40 0.08</size></box></geometry>
+          <material><ambient>0.96 0.69 0.12 1</ambient><diffuse>0.96 0.69 0.12 1</diffuse></material>
+        </visual>
+        <visual name="rear_right_wheel">
+          <pose>-0.18 -0.22 -1.17 1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.08</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.15 0.16 0.18 1</ambient><diffuse>0.15 0.16 0.18 1</diffuse></material>
+        </visual>
+        <visual name="rear_left_wheel">
+          <pose>-0.18 0.22 -1.17 1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.08</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.15 0.16 0.18 1</ambient><diffuse>0.15 0.16 0.18 1</diffuse></material>
+        </visual>
+        <visual name="front_right_wheel">
+          <pose>0.18 -0.22 -1.17 1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.08</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.15 0.16 0.18 1</ambient><diffuse>0.15 0.16 0.18 1</diffuse></material>
+        </visual>
+        <visual name="front_left_wheel">
+          <pose>0.18 0.22 -1.17 1.570796 0 0</pose>
+          <geometry><cylinder><radius>0.08</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.15 0.16 0.18 1</ambient><diffuse>0.15 0.16 0.18 1</diffuse></material>
+        </visual>
+        <visual name="camera_mast">
+          <pose>-0.09 0 -0.52 0 0 0</pose>
+          <geometry><cylinder><radius>0.027</radius><length>1.02</length></cylinder></geometry>
+          <material><ambient>0.56 0.60 0.64 1</ambient><diffuse>0.56 0.60 0.64 1</diffuse></material>
+        </visual>
+        <visual name="camera_housing">
+          <pose>-0.06 0 0 0 0 0</pose>
+          <geometry><box><size>0.10 0.19 0.075</size></box></geometry>
+          <material><ambient>0.13 0.16 0.18 1</ambient><diffuse>0.13 0.16 0.18 1</diffuse></material>
+        </visual>
+        <sensor type="depth" name="rgbd_sensor">
+          <always_on>true</always_on>
+          <update_rate>10</update_rate>
+          <camera>
+            <horizontal_fov>1.20</horizontal_fov>
+            <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+            <clip><near>0.1</near><far>12.0</far></clip>
+          </camera>
+          <plugin name="rgbd_ros" filename="libgazebo_ros_camera.so">
+            <ros><namespace>/rgbd_sim</namespace></ros>
+            <camera_name>camera</camera_name>
+            <frame_name>camera_optical_frame</frame_name>
+            <min_depth>0.1</min_depth>
+            <max_depth>12.0</max_depth>
+          </plugin>
+        </sensor>
+      </link>
+      <plugin name="planar_motion" filename="libgazebo_ros_planar_move.so">
+        <ros><namespace>/rgbd_sim</namespace></ros>
+        <update_rate>100</update_rate>
+        <publish_odom>false</publish_odom>
+        <publish_odom_tf>false</publish_odom_tf>
+      </plugin>
+      <plugin name="world_pose" filename="libgazebo_ros_p3d.so">
+        <ros>
+          <namespace>/rgbd_sim</namespace>
+          <remapping>odom:=camera_link_pose</remapping>
+        </ros>
+        <body_name>camera_link</body_name>
+        <frame_name>world</frame_name>
+        <update_rate>100</update_rate>
+        <gaussian_noise>0</gaussian_noise>
+      </plugin>
+    </model>
+  </world>
+</sdf>

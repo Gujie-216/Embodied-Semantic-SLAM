@@ -1,0 +1,225 @@
+diff --git a/Examples/RGB-D/rgbd_tum.cc b/Examples/RGB-D/rgbd_tum.cc
+index 3a660ff..788887c 100644
+--- a/Examples/RGB-D/rgbd_tum.cc
++++ b/Examples/RGB-D/rgbd_tum.cc
+@@ -32,9 +32,9 @@ void LoadImages(const string &strAssociationFilename, vector<string> &vstrImageF
+ 
+ int main(int argc, char **argv)
+ {
+-    if(argc != 5)
++    if(argc != 5 && argc != 6)
+     {
+-        cerr << endl << "Usage: ./rgbd_tum path_to_vocabulary path_to_settings path_to_sequence path_to_association" << endl;
++        cerr << endl << "Usage: ./rgbd_tum path_to_vocabulary path_to_settings path_to_sequence path_to_association [path_to_masks]" << endl;
+         return 1;
+     }
+ 
+@@ -72,6 +72,10 @@ int main(int argc, char **argv)
+ 
+     // Main loop
+     cv::Mat imRGB, imD;
++    ofstream frameLog("frames.csv");
++    if (!frameLog)
++        return 1;
++    frameLog << "timestamp,state,keypoints,tracking_seconds\n" << fixed << setprecision(9);
+     for(int ni=0; ni<nImages; ni++)
+     {
+         // Read image and depthmap from file
+@@ -79,19 +83,36 @@ int main(int argc, char **argv)
+         imD = cv::imread(string(argv[3])+"/"+vstrImageFilenamesD[ni],cv::IMREAD_UNCHANGED); //,cv::IMREAD_UNCHANGED);
+         double tframe = vTimestamps[ni];
+ 
+-        if(imRGB.empty())
++        if(imRGB.empty() || imD.empty())
+         {
+             cerr << endl << "Failed to load image at: "
+                  << string(argv[3]) << "/" << vstrImageFilenamesRGB[ni] << endl;
+             return 1;
+         }
+ 
++        cv::Mat excludedPixels;
++        if (argc == 6)
++        {
++            const auto &rgbPath = vstrImageFilenamesRGB[ni];
++            const auto name = rgbPath.substr(rgbPath.find_last_of('/') + 1);
++            const string maskPath = string(argv[5]) + "/" + name;
++            excludedPixels = cv::imread(maskPath, cv::IMREAD_GRAYSCALE);
++            if (excludedPixels.empty() || excludedPixels.size() != imRGB.size())
++            {
++                cerr << "Invalid mask: " << maskPath << endl;
++                SLAM.Shutdown();
++                return 1;
++            }
++        }
++
+         if(imageScale != 1.f)
+         {
+             int width = imRGB.cols * imageScale;
+             int height = imRGB.rows * imageScale;
+             cv::resize(imRGB, imRGB, cv::Size(width, height));
+             cv::resize(imD, imD, cv::Size(width, height));
++            if (!excludedPixels.empty())
++                cv::resize(excludedPixels, excludedPixels, cv::Size(width, height), 0, 0, cv::INTER_NEAREST);
+         }
+ 
+ #ifdef COMPILEDWITHC11
+@@ -101,7 +122,7 @@ int main(int argc, char **argv)
+ #endif
+ 
+         // Pass the image to the SLAM system
+-        SLAM.TrackRGBD(imRGB,imD,tframe);
++        SLAM.TrackRGBD(imRGB, imD, tframe, {}, "", excludedPixels);
+ 
+ #ifdef COMPILEDWITHC11
+         std::chrono::steady_clock::time_point t2 = std::chrono::steady_clock::now();
+@@ -112,6 +133,8 @@ int main(int argc, char **argv)
+         double ttrack= std::chrono::duration_cast<std::chrono::duration<double> >(t2 - t1).count();
+ 
+         vTimesTrack[ni]=ttrack;
++        frameLog << tframe << ',' << SLAM.GetTrackingState() << ','
++                 << SLAM.GetTrackedKeyPointsUn().size() << ',' << ttrack << '\n';
+ 
+         // Wait to load the next frame
+         double T=0;
+diff --git a/include/Frame.h b/include/Frame.h
+index 572073f..2875126 100644
+--- a/include/Frame.h
++++ b/include/Frame.h
+@@ -62,7 +62,7 @@ public:
+     Frame(const cv::Mat &imLeft, const cv::Mat &imRight, const double &timeStamp, ORBextractor* extractorLeft, ORBextractor* extractorRight, ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth, GeometricCamera* pCamera,Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib());
+ 
+     // Constructor for RGB-D cameras.
+-    Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth, GeometricCamera* pCamera,Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib());
++    Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth, GeometricCamera* pCamera,Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib(), const cv::Mat &excludedPixels = cv::Mat());
+ 
+     // Constructor for Monocular cameras.
+     Frame(const cv::Mat &imGray, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, GeometricCamera* pCamera, cv::Mat &distCoef, const float &bf, const float &thDepth, Frame* pPrevF = static_cast<Frame*>(NULL), const IMU::Calib &ImuCalib = IMU::Calib());
+diff --git a/include/System.h b/include/System.h
+index 872c86e..4aaf3b8 100644
+--- a/include/System.h
++++ b/include/System.h
+@@ -113,7 +113,7 @@ public:
+     // Input image: RGB (CV_8UC3) or grayscale (CV_8U). RGB is converted to grayscale.
+     // Input depthmap: Float (CV_32F).
+     // Returns the camera pose (empty if tracking fails).
+-    Sophus::SE3f TrackRGBD(const cv::Mat &im, const cv::Mat &depthmap, const double &timestamp, const vector<IMU::Point>& vImuMeas = vector<IMU::Point>(), string filename="");
++    Sophus::SE3f TrackRGBD(const cv::Mat &im, const cv::Mat &depthmap, const double &timestamp, const vector<IMU::Point>& vImuMeas = vector<IMU::Point>(), string filename="", const cv::Mat &excludedPixels = cv::Mat());
+ 
+     // Proccess the given monocular frame and optionally imu data
+     // Input images: RGB (CV_8UC3) or grayscale (CV_8U). RGB is converted to grayscale.
+diff --git a/include/Tracking.h b/include/Tracking.h
+index 863c98e..526db8d 100644
+--- a/include/Tracking.h
++++ b/include/Tracking.h
+@@ -70,7 +70,7 @@ public:
+ 
+     // Preprocess the input and call Track(). Extract features and performs stereo matching.
+     Sophus::SE3f GrabImageStereo(const cv::Mat &imRectLeft,const cv::Mat &imRectRight, const double &timestamp, string filename);
+-    Sophus::SE3f GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, const double &timestamp, string filename);
++    Sophus::SE3f GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, const double &timestamp, string filename, const cv::Mat &excludedPixels = cv::Mat());
+     Sophus::SE3f GrabImageMonocular(const cv::Mat &im, const double &timestamp, string filename);
+ 
+     void GrabImuData(const IMU::Point &imuMeasurement);
+diff --git a/src/Frame.cc b/src/Frame.cc
+index a04c312..ea173c6 100644
+--- a/src/Frame.cc
++++ b/src/Frame.cc
+@@ -197,7 +197,7 @@ Frame::Frame(const cv::Mat &imLeft, const cv::Mat &imRight, const double &timeSt
+     AssignFeaturesToGrid();
+ }
+ 
+-Frame::Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth, GeometricCamera* pCamera,Frame* pPrevF, const IMU::Calib &ImuCalib)
++Frame::Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeStamp, ORBextractor* extractor,ORBVocabulary* voc, cv::Mat &K, cv::Mat &distCoef, const float &bf, const float &thDepth, GeometricCamera* pCamera,Frame* pPrevF, const IMU::Calib &ImuCalib, const cv::Mat &excludedPixels)
+     :mpcpi(NULL),mpORBvocabulary(voc),mpORBextractorLeft(extractor),mpORBextractorRight(static_cast<ORBextractor*>(NULL)),
+      mTimeStamp(timeStamp), mK(K.clone()), mK_(Converter::toMatrix3f(K)),mDistCoef(distCoef.clone()), mbf(bf), mThDepth(thDepth),
+      mImuCalib(ImuCalib), mpImuPreintegrated(NULL), mpPrevFrame(pPrevF), mpImuPreintegratedFrame(NULL), mpReferenceKF(static_cast<KeyFrame*>(NULL)), mbIsSet(false), mbImuPreintegrated(false),
+@@ -220,6 +220,24 @@ Frame::Frame(const cv::Mat &imGray, const cv::Mat &imDepth, const double &timeSt
+     std::chrono::steady_clock::time_point time_StartExtORB = std::chrono::steady_clock::now();
+ #endif
+     ExtractORB(0,imGray,0,0);
++    if (!excludedPixels.empty())
++    {
++        size_t kept = 0;
++        for (size_t index = 0; index < mvKeys.size(); ++index)
++        {
++            const cv::Point2f &point = mvKeys[index].pt;
++            if (excludedPixels.at<unsigned char>(static_cast<int>(point.y), static_cast<int>(point.x)))
++                continue;
++            if (kept != index)
++            {
++                mvKeys[kept] = mvKeys[index];
++                mDescriptors.row(index).copyTo(mDescriptors.row(kept));
++            }
++            ++kept;
++        }
++        mvKeys.resize(kept);
++        mDescriptors = mDescriptors.rowRange(0, kept);
++    }
+ #ifdef REGISTER_TIMES
+     std::chrono::steady_clock::time_point time_EndExtORB = std::chrono::steady_clock::now();
+ 
+diff --git a/src/System.cc b/src/System.cc
+index 60d9c51..6b9fa6c 100644
+--- a/src/System.cc
++++ b/src/System.cc
+@@ -325,7 +325,7 @@ Sophus::SE3f System::TrackStereo(const cv::Mat &imLeft, const cv::Mat &imRight,
+     return Tcw;
+ }
+ 
+-Sophus::SE3f System::TrackRGBD(const cv::Mat &im, const cv::Mat &depthmap, const double &timestamp, const vector<IMU::Point>& vImuMeas, string filename)
++Sophus::SE3f System::TrackRGBD(const cv::Mat &im, const cv::Mat &depthmap, const double &timestamp, const vector<IMU::Point>& vImuMeas, string filename, const cv::Mat &excludedPixels)
+ {
+     if(mSensor!=RGBD  && mSensor!=IMU_RGBD)
+     {
+@@ -335,12 +335,17 @@ Sophus::SE3f System::TrackRGBD(const cv::Mat &im, const cv::Mat &depthmap, const
+ 
+     cv::Mat imToFeed = im.clone();
+     cv::Mat imDepthToFeed = depthmap.clone();
++    CV_Assert(excludedPixels.empty() ||
++              (excludedPixels.type() == CV_8UC1 && excludedPixels.size() == im.size()));
++    cv::Mat maskToFeed = excludedPixels;
+     if(settings_ && settings_->needToResize()){
+         cv::Mat resizedIm;
+         cv::resize(im,resizedIm,settings_->newImSize());
+         imToFeed = resizedIm;
+ 
+         cv::resize(depthmap,imDepthToFeed,settings_->newImSize());
++        if (!excludedPixels.empty())
++            cv::resize(excludedPixels, maskToFeed, settings_->newImSize(), 0, 0, cv::INTER_NEAREST);
+     }
+ 
+     // Check mode change
+@@ -387,7 +392,7 @@ Sophus::SE3f System::TrackRGBD(const cv::Mat &im, const cv::Mat &depthmap, const
+         for(size_t i_imu = 0; i_imu < vImuMeas.size(); i_imu++)
+             mpTracker->GrabImuData(vImuMeas[i_imu]);
+ 
+-    Sophus::SE3f Tcw = mpTracker->GrabImageRGBD(imToFeed,imDepthToFeed,timestamp,filename);
++    Sophus::SE3f Tcw = mpTracker->GrabImageRGBD(imToFeed,imDepthToFeed,timestamp,filename,excludedPixels.empty() ? cv::Mat() : maskToFeed);
+ 
+     unique_lock<mutex> lock2(mMutexState);
+     mTrackingState = mpTracker->mState;
+diff --git a/src/Tracking.cc b/src/Tracking.cc
+index 5191451..f98fab0 100644
+--- a/src/Tracking.cc
++++ b/src/Tracking.cc
+@@ -1517,7 +1517,7 @@ Sophus::SE3f Tracking::GrabImageStereo(const cv::Mat &imRectLeft, const cv::Mat
+ }
+ 
+ 
+-Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, const double &timestamp, string filename)
++Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, const double &timestamp, string filename, const cv::Mat &excludedPixels)
+ {
+     mImGray = imRGB;
+     cv::Mat imDepth = imD;
+@@ -1541,9 +1541,9 @@ Sophus::SE3f Tracking::GrabImageRGBD(const cv::Mat &imRGB,const cv::Mat &imD, co
+         imDepth.convertTo(imDepth,CV_32F,mDepthMapFactor);
+ 
+     if (mSensor == System::RGBD)
+-        mCurrentFrame = Frame(mImGray,imDepth,timestamp,mpORBextractorLeft,mpORBVocabulary,mK,mDistCoef,mbf,mThDepth,mpCamera);
++        mCurrentFrame = Frame(mImGray,imDepth,timestamp,mpORBextractorLeft,mpORBVocabulary,mK,mDistCoef,mbf,mThDepth,mpCamera,nullptr,IMU::Calib(),excludedPixels);
+     else if(mSensor == System::IMU_RGBD)
+-        mCurrentFrame = Frame(mImGray,imDepth,timestamp,mpORBextractorLeft,mpORBVocabulary,mK,mDistCoef,mbf,mThDepth,mpCamera,&mLastFrame,*mpImuCalib);
++        mCurrentFrame = Frame(mImGray,imDepth,timestamp,mpORBextractorLeft,mpORBVocabulary,mK,mDistCoef,mbf,mThDepth,mpCamera,&mLastFrame,*mpImuCalib,excludedPixels);
+ 
+ 
+ 

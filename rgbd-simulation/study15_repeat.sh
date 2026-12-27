@@ -1,0 +1,16 @@
+#!/bin/bash
+set -e
+dst=${1:-repeat15}
+mkdir "$dst"
+cp study15*.py study15_{run,supplement,score}.sh study10_build.sh study10_orb.cc study09.yaml study09_{world,detect}.py study08_{world,live,vision}.py record_rgbd.py corridor.world study11_scene.py "$dst/"
+for i in 0 1 2;do
+ d=runs/study11/m$i
+ mkdir -p "$dst/$d/map"
+ cp "$d/atlas.osa" "$dst/$d/"
+ cp "$d/map/trajectory.csv" "$dst/$d/map/"
+done
+cd "$dst"
+bash study10_build.sh
+bash study15_run.sh
+bash study15_supplement.sh
+bash study15_score.sh

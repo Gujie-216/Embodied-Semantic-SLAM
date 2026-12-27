@@ -1,0 +1,11 @@
+method,reference,metric,wins,losses,p
+fusion,visual,direct,11,0,0.0009765625
+fusion,visual,final,11,0,0.0009765625
+fusion,laser,direct,0,0,1
+fusion,laser,final,0,0,1
+fusion,blend,direct,0,0,1
+fusion,blend,final,0,0,1
+fusion,frozen,direct,0,0,1
+fusion,frozen,final,0,0,1
+moved,halt,direct,12,0,0.00048828125
+moved,halt,final,12,0,0.00048828125

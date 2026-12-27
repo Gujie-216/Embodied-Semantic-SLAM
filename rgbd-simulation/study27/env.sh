@@ -1,0 +1,2 @@
+source /opt/ros/humble/setup.bash
+export ROS_LOCALHOST_ONLY=1 OPENBLAS_NUM_THREADS=1 LIBGL_ALWAYS_SOFTWARE=1

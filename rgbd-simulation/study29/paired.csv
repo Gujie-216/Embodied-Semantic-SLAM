@@ -1,0 +1,11 @@
+method,reference,metric,wins,losses,p
+clean,origin,direct,10,0,0.001953125
+clean,origin,success,10,0,0.001953125
+fault,unchecked,direct,9,0,0.00390625
+fault,unchecked,success,7,1,0.0703125
+consensus,common,direct,12,0,0.00048828125
+consensus,common,success,12,0,0.00048828125
+repeat,clean,direct,0,1,1.0
+repeat,clean,success,0,1,1.0
+persistent,consensus,direct,0,12,0.00048828125
+persistent,consensus,success,0,12,0.00048828125
